@@ -1,0 +1,953 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Проверка альбома — Фотобот</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;700&family=Montserrat:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #F0F2F5;
+  --surface: #FFFFFF;
+  --surface2: #F9FAFB;
+  --border: #E5E7EB;
+  --border2: #D1D5DB;
+  --accent: #635BFF; --accent2: #7A73FF; --accent-light: #ECECFD;
+  --text: #1A1F36; --text2: #3C4257;
+  --muted: #697386; --muted2: #A3ACB9;
+  --green: #09825D; --green-light: #CBFFE3;
+  --red: #C0123C; --red-light: #FFE8EF;
+  --blue: #1A56DB;
+  --topbar-bg: #0B1020;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--text); font-family: 'Montserrat', sans-serif; font-size: 13px; display: flex; flex-direction: column; }
+
+/* ─── TOPBAR ─── */
+.topbar {
+  background: var(--topbar-bg);
+  height: 56px;
+  display: flex; align-items: center;
+  padding: 0 24px;
+  flex-shrink: 0;
+  border-bottom: 1px solid rgba(123,97,255,0.2);
+  z-index: 100;
+  gap: 16px;
+}
+.topbar-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; flex-shrink: 0; }
+.topbar-logo-text { font-family: 'Unbounded', sans-serif; font-size: 0.85rem; font-weight: 700; color: #fff; letter-spacing: 0.08em; }
+.topbar-nav { display: flex; gap: 2px; flex: 1; justify-content: center; }
+.topbar-nav a { color: rgba(255,255,255,0.55); text-decoration: none; font-size: 0.82rem; font-weight: 500; padding: 6px 12px; border-radius: 6px; transition: all 0.2s; }
+.topbar-nav a:hover { color: #fff; background: rgba(255,255,255,0.07); }
+.topbar-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.balance-chip { background: rgba(99,91,255,0.2); border: 1.5px solid rgba(99,91,255,0.4); border-radius: 20px; padding: 5px 14px; font-size: 0.82rem; font-weight: 700; color: #C7C4FF; }
+.lang-dropdown { position: relative; }
+.lang-menu { position: absolute; top: calc(100% + 8px); right: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); z-index: 300; display: none; min-width: 160px; padding: 6px 0; overflow: hidden; }
+.lang-menu.open { display: block; }
+.lang-item { padding: 9px 16px; font-size: 0.82rem; color: var(--text2); cursor: pointer; font-family: 'Montserrat', sans-serif; display: flex; align-items: center; gap: 8px; }
+.lang-item:hover { background: var(--surface2); }
+.lang-item.active { color: var(--accent); font-weight: 600; background: var(--accent-light); }
+.lang-btn { display: flex; align-items: center; gap: 5px; color: rgba(255,255,255,0.55); font-size: 0.72rem; cursor: pointer; padding: 5px 10px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.12); transition: all 0.2s; }
+.lang-btn:hover { border-color: rgba(255,255,255,0.3); color: #fff; }
+#lang-arrow { transition: transform 0.2s; }
+.lang-btn.open #lang-arrow { transform: rotate(180deg); }
+
+/* Status pill */
+.status-pill {
+  display: flex; align-items: center; gap: 6px;
+  background: rgba(16,185,129,0.15);
+  border: 1.5px solid rgba(16,185,129,0.3);
+  border-radius: 20px; padding: 5px 12px;
+  font-size: 0.72rem; font-weight: 700; color: #6EE7B7;
+}
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ade80; box-shadow: 0 0 5px rgba(74,222,128,0.6); animation: blink 1.5s infinite; }
+@keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.35;} }
+
+/* Spread counter chip */
+.counter-chip {
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 20px; padding: 5px 12px;
+  font-size: 0.72rem; font-weight: 600; color: rgba(255,255,255,0.6);
+}
+
+/* Burger button — visible on narrow screens */
+.burger-btn {
+  display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12);
+  cursor: pointer; flex-shrink: 0;
+}
+.burger-btn span { display: block; width: 18px; height: 2px; background: #fff; border-radius: 1px; }
+
+/* Mobile drawer */
+.mob-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 400; opacity: 0; pointer-events: none; transition: opacity 0.3s; backdrop-filter: blur(2px); }
+.mob-overlay.open { opacity: 1; pointer-events: all; }
+.mob-drawer { position: fixed; top: 0; right: -280px; width: 280px; height: 100%; background: #1A1D2E; z-index: 401; transition: right 0.3s cubic-bezier(0.4,0,0.2,1); display: flex; flex-direction: column; overflow-y: auto; }
+.mob-drawer.open { right: 0; }
+.mob-drawer-head { padding: 18px 16px; background: #13152A; border-bottom: 1px solid rgba(255,255,255,0.06); display: flex; align-items: center; justify-content: space-between; }
+.body-wrap { flex: 1; display: flex; overflow: hidden; min-height: 0; }
+
+/* ─── SIDEBAR ─── */
+.sidebar { width: 220px; min-width: 220px; background: var(--topbar-bg); flex-shrink: 0; display: flex; flex-direction: column; height: 100%; overflow: hidden; border-right: 1px solid rgba(123,97,255,0.1); transition: width 0.3s ease, min-width 0.3s ease; }
+.sidebar.collapsed { width: 0 !important; min-width: 0 !important; }
+.sidebar-nav { flex: 1; display: flex; flex-direction: column; gap: 1px; padding: 8px 8px 0; overflow-y: auto; overflow-x: hidden; min-height: 0; }
+.sidebar-item { display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: 8px; color: #8EA2B8; text-decoration: none; font-size: 0.8rem; font-weight: 500; cursor: pointer; transition: all 0.18s; }
+.sidebar-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+.s-icon { width: 15px; height: 15px; flex-shrink: 0; color: rgba(160,168,192,0.6); transition: color 0.2s; }
+.sidebar-item:hover .s-icon { color: rgba(255,255,255,0.8); }
+.sidebar-badge { margin-left: auto; background: var(--red); color: #fff; border-radius: 10px; padding: 1px 6px; font-size: 0.6rem; font-weight: 700; }
+.s-divider { height: 1px; background: rgba(255,255,255,0.08); margin: 8px 8px; }
+.sidebar-bottom { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 1px; flex-shrink: 0; }
+.disk-widget { padding: 10px 12px; background: rgba(255,255,255,0.03); border-radius: 8px; margin: 4px 0; border: 1px solid rgba(255,255,255,0.05); }
+.disk-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.disk-label { font-size: 0.62rem; color: #8EA2B8; text-transform: uppercase; letter-spacing: 0.06em; }
+.disk-value { font-size: 0.62rem; color: #4ade80; font-weight: 700; }
+.disk-track { height: 5px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden; }
+.disk-fill { height: 100%; width: 36%; background: linear-gradient(90deg, #7B61FF, #4ade80); border-radius: 3px; }
+.sidebar-item.instr-primary { background: rgba(16,185,129,0.12); border: 1px solid rgba(16,185,129,0.3); color: rgba(255,255,255,0.9); margin-bottom: 4px; align-items: flex-start; padding: 10px 12px; position: relative; }
+.sidebar-item.instr-primary:hover { background: rgba(16,185,129,0.22); }
+.sidebar-item.instr-primary .s-icon { color: #6EE7B7; margin-top: 2px; }
+.instr-badge { position: absolute; top: 7px; right: 8px; width: 16px; height: 16px; border-radius: 50%; background: #10B981; color: #fff; font-size: 0.6rem; font-weight: 900; display: flex; align-items: center; justify-content: center; animation: blink 1.8s infinite; }
+.instr-hint { font-size: 0.6rem; color: rgba(110,231,183,0.7); margin-top: 2px; }
+.sidebar-item.ai-agent { align-items: flex-start; padding: 10px 12px; background: rgba(99,91,255,0.12); border: 1px solid rgba(99,91,255,0.25); color: rgba(255,255,255,0.9); margin-bottom: 6px; position: relative; }
+.sidebar-item.ai-agent .s-icon { color: #7A73FF; margin-top: 2px; }
+.ai-pulse { position: absolute; top: 8px; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: blink 1.5s infinite; box-shadow: 0 0 6px rgba(74,222,128,0.6); }
+.ai-text { display: flex; align-items: center; gap: 6px; }
+.ai-live { background: rgba(123,97,255,0.6); color: #fff; font-size: 0.55rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+.ai-hint { font-size: 0.6rem; color: rgba(159,143,255,0.6); margin-top: 2px; }
+.sidebar-item.logout { color: rgba(255,255,255,0.25); }
+.sidebar-item.logout:hover { color: #FCA5A5; background: rgba(239,68,68,0.08); }
+
+/* Sidebar toggle */
+.sidebar-toggle { position: fixed; top: calc(56px + 80px); left: 220px; width: 20px; height: 52px; border-radius: 0 8px 8px 0; background: #312E81; border: none; display: flex; align-items: center; justify-content: center; cursor: pointer; z-index: 300; transition: left 0.3s ease, background 0.2s; color: #fff; }
+.sidebar-toggle:hover { background: #1E1B4B; }
+
+/* ─── VIEWER ─── */
+.viewer {
+  flex: 1;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 16px 16px 0;
+  overflow-y: auto; overflow-x: hidden;
+  min-width: 0;
+}
+.viewer::-webkit-scrollbar { width: 5px; }
+.viewer::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+/* Spread wrapper — proportional scaling, no gray areas */
+.spread-wrap {
+  position: relative;
+  width: 100%; max-width: 960px;
+  flex-shrink: 0;
+  border-radius: 3px; overflow: hidden;
+  box-shadow: 0 6px 36px rgba(0,0,0,0.18), 0 1px 4px rgba(0,0,0,0.1);
+  transition: box-shadow 0.2s;
+}
+/* SVG scales proportionally — no height constraint */
+.spread-wrap svg { display: block; width: 100%; height: auto; }
+
+/* Badge */
+.spread-badge {
+  position: absolute; top: 12px; left: 12px;
+  background: rgba(11,16,32,0.78);
+  color: rgba(255,255,255,0.9);
+  font-size: 0.72rem; font-weight: 600;
+  padding: 5px 11px; border-radius: 5px;
+  z-index: 10; backdrop-filter: blur(4px);
+  pointer-events: none; letter-spacing: 0.02em;
+}
+
+/* Comment markers */
+.c-marker {
+  position: absolute;
+  width: 22px; height: 22px; border-radius: 50%;
+  background: var(--red); border: 2.5px solid #fff;
+  color: #fff; font-size: 0.6rem; font-weight: 800;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; z-index: 10;
+  box-shadow: 0 2px 8px rgba(192,18,60,0.5);
+  transition: transform 0.15s;
+}
+.c-marker:hover { transform: scale(1.12); }
+
+/* Nav buttons — sticky at bottom of viewer */
+.spread-nav {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  flex-shrink: 0;
+  width: 100%;
+  padding: 14px 0 16px;
+  background: var(--bg);
+  position: sticky; bottom: 0;
+  border-top: 1px solid var(--border);
+  margin-top: 12px;
+}
+.nav-btn {
+  height: 44px; padding: 0 28px;
+  border-radius: 9px; border: none;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.84rem; font-weight: 700;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 7px;
+  transition: all 0.18s;
+  background: var(--blue); color: #fff;
+  box-shadow: 0 3px 10px rgba(26,86,219,0.3);
+}
+.nav-btn:hover { background: #1447c0; }
+.nav-btn:disabled { opacity: 0.35; pointer-events: none; }
+.nav-btn.finish {
+  background: linear-gradient(135deg, #09825D, #10B981);
+  box-shadow: 0 3px 10px rgba(9,130,93,0.35);
+}
+.nav-btn.finish:hover { background: linear-gradient(135deg, #076b4d, #09825D); }
+
+/* ─── COMMENTS PANEL ─── */
+.comments-panel {
+  width: 340px; min-width: 340px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  flex-shrink: 0; overflow: hidden;
+}
+
+.comments-head {
+  padding: 16px 20px 14px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.comments-title {
+  font-size: 0.92rem; font-weight: 700; color: var(--text);
+  display: flex; align-items: center; gap: 8px;
+}
+.c-badge-count {
+  background: var(--red); color: #fff;
+  border-radius: 10px; padding: 1px 7px;
+  font-size: 0.6rem; font-weight: 700;
+}
+.c-sublabel { font-size: 0.7rem; color: var(--muted); margin-top: 4px; }
+
+/* List */
+.c-list {
+  flex: 1; overflow-y: auto;
+  padding: 12px 16px;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.c-list::-webkit-scrollbar { width: 4px; }
+.c-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.c-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex: 1; color: var(--muted2); text-align: center; gap: 10px; padding: 32px 20px;
+}
+.c-empty svg { opacity: 0.3; }
+.c-empty p { font-size: 0.78rem; line-height: 1.6; }
+
+.c-item {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 0;
+  animation: fadeUp 0.22s ease;
+}
+.c-item:last-child { border-bottom: none; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(5px);} to{opacity:1;transform:none;} }
+
+.c-item-top {
+  display: flex; align-items: flex-start;
+  gap: 10px; margin-bottom: 6px;
+}
+.c-ava {
+  width: 36px; height: 36px; border-radius: 50%;
+  background: #D1D5DB;
+  color: var(--muted); font-size: 0.65rem; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.c-ava svg { width: 20px; height: 20px; }
+.c-ava.grad { background: #E0DAFF; color: var(--accent); }
+.c-ava.parent { background: #DBEAFE; color: var(--blue); }
+
+.c-meta { flex: 1; min-width: 0; }
+.c-meta-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+.c-author { font-size: 0.8rem; font-weight: 700; color: var(--text); }
+.c-time { font-size: 0.65rem; color: var(--muted2); white-space: nowrap; flex-shrink: 0; }
+
+/* Blue spread link */
+.c-spread-link {
+  font-size: 0.75rem; font-weight: 600;
+  color: var(--blue);
+  margin-bottom: 4px;
+  display: block;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.c-text { font-size: 0.8rem; color: var(--text2); line-height: 1.5; padding-left: 46px; }
+
+.c-del { background: none; border: none; color: var(--muted2); cursor: pointer; width: 18px; height: 18px; border-radius: 4px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; flex-shrink: 0; margin-top: 2px; }
+.c-del:hover { color: var(--red); background: var(--red-light); }
+
+/* Input */
+.c-input-wrap {
+  padding: 12px 16px 18px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.c-input-hint {
+  font-size: 0.68rem; color: var(--muted);
+  margin-bottom: 7px;
+  display: flex; align-items: center; gap: 6px;
+}
+.c-spread-ind {
+  background: var(--blue-light); color: var(--blue);
+  border-radius: 5px; padding: 2px 7px;
+  font-size: 0.62rem; font-weight: 600;
+}
+.c-textarea {
+  width: 100%; min-height: 76px;
+  border: 1.5px solid var(--border); border-radius: 9px;
+  padding: 10px 12px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.82rem; color: var(--text);
+  background: var(--surface); resize: none; outline: none;
+  transition: border-color 0.2s; line-height: 1.5;
+}
+.c-textarea:focus { border-color: var(--accent); }
+.c-textarea::placeholder { color: var(--muted2); }
+.c-send {
+  width: 100%; height: 40px; margin-top: 10px;
+  border: none; border-radius: 9px;
+  background: var(--blue); color: #fff;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.82rem; font-weight: 700;
+  cursor: pointer; transition: background 0.18s;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  box-shadow: 0 3px 10px rgba(26,86,219,0.3);
+}
+.c-send:hover { background: #1447c0; }
+
+/* ─── APPROVE BANNER ─── */
+.approve-wrap {
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--border);
+  flex-shrink: 0;
+  background: rgba(9,130,93,0.04);
+}
+.approve-btn {
+  width: 100%; height: 40px;
+  border: none; border-radius: 9px;
+  background: linear-gradient(135deg, #065f46, #09825D);
+  color: #fff; font-family: 'Montserrat', sans-serif;
+  font-size: 0.82rem; font-weight: 700; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  transition: all 0.18s;
+  box-shadow: 0 3px 10px rgba(9,130,93,0.35);
+}
+.approve-btn:hover { background: linear-gradient(135deg, #047857, #10B981); }
+.approve-hint { font-size: 0.65rem; color: var(--muted); text-align: center; margin-top: 6px; }
+
+/* ─── HELP WIDGET ─── */
+.help-widget {
+  position: fixed; right: 340px; top: 50%; transform: translateY(-50%);
+  z-index: 400; display: flex; flex-direction: column; gap: 4px;
+}
+.help-main {
+  writing-mode: vertical-rl; padding: 14px 7px;
+  border-radius: 6px 0 0 6px;
+  background: #09825D; color: #fff; border: none;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 0.62rem; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+  transition: background 0.18s;
+}
+.help-main:hover { background: #076b4d; }
+.help-chat {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--blue); border: none; color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; margin-left: 1px;
+}
+.help-chat:hover { background: #1447c0; }
+
+/* Approved overlay */
+.approved-overlay {
+  position: fixed; inset: 0;
+  background: rgba(9,130,93,0.92);
+  z-index: 1000;
+  display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 16px;
+  animation: fadeIn 0.3s ease;
+}
+.approved-overlay.show { display: flex; }
+@keyframes fadeIn { from{opacity:0;} to{opacity:1;} }
+.approved-icon { width: 80px; height: 80px; border-radius: 50%; background: rgba(255,255,255,0.2); display: flex; align-items: center; justify-content: center; }
+.approved-title { font-family: 'Unbounded', sans-serif; font-size: 1.4rem; font-weight: 700; color: #fff; }
+.approved-sub { font-size: 0.88rem; color: rgba(255,255,255,0.8); text-align: center; max-width: 360px; line-height: 1.6; }
+.approved-close { margin-top: 8px; height: 44px; padding: 0 28px; border-radius: 10px; border: 2px solid rgba(255,255,255,0.4); background: transparent; color: #fff; font-family: 'Montserrat', sans-serif; font-size: 0.82rem; font-weight: 700; cursor: pointer; transition: all 0.18s; }
+.approved-close:hover { background: rgba(255,255,255,0.15); }
+
+/* ─── TOAST ─── */
+.toast-wrap { position: fixed; bottom: 24px; right: 360px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+.toast { background: #1A1F36; color: #fff; border-radius: 10px; padding: 11px 16px; font-size: 0.82rem; font-family: 'Montserrat', sans-serif; font-weight: 500; display: flex; align-items: center; gap: 10px; box-shadow: 0 6px 20px rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.08); animation: tIn 0.28s ease; pointer-events: all; min-width: 220px; }
+@keyframes tIn { from{opacity:0;transform:translateY(10px);} to{opacity:1;transform:none;} }
+@keyframes tOut { from{opacity:1;} to{opacity:0;transform:translateY(8px);} }
+.t-icon { width: 20px; height: 20px; border-radius: 5px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.t-icon.green { background: var(--green-light); color: var(--green); }
+.t-icon.red   { background: var(--red-light); color: var(--red); }
+.t-icon.blue  { background: #E1EFFE; color: var(--blue); }
+/* ═══════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════ */
+
+/* 1280px — стандартный ноутбук 13-14" */
+@media (max-width: 1280px) {
+  .comments-panel { width: 300px; min-width: 300px; }
+  .spread-wrap { max-width: 860px; }
+  .topbar-nav a { padding: 6px 9px; font-size: 0.78rem; }
+}
+
+/* 1100px — маленький ноутбук */
+@media (max-width: 1100px) {
+  .sidebar { width: 192px; min-width: 192px; }
+  .sidebar-toggle { left: 192px; }
+  .sidebar-item { font-size: 0.75rem; padding: 8px 10px; }
+  .comments-panel { width: 280px; min-width: 280px; }
+  .spread-wrap { max-width: 740px; }
+  .topbar { padding: 0 16px; gap: 20px; }
+}
+
+/* 1024px — iPad Pro горизонтально, сайдбар скрыт */
+@media (max-width: 1024px) {
+  .sidebar { width: 0 !important; min-width: 0 !important; overflow: hidden; }
+  .sidebar-toggle { left: 0 !important; }
+  #toggle-arrow { transform: rotate(180deg); }
+  .sidebar.expanded { width: 220px !important; min-width: 220px !important; }
+  .topbar-nav { display: none; }
+  .topbar { justify-content: space-between; }
+  .comments-panel { width: 280px; min-width: 280px; }
+  .viewer { padding: 12px 12px 0; }
+  .burger-btn { display: flex; }
+  .lang-btn { display: none; }
+  .lang-dropdown { display: none; }
+}
+
+/* 900px — планшет горизонтально */
+@media (max-width: 900px) {
+  .comments-panel { width: 260px; min-width: 260px; }
+  .c-input-wrap { padding: 10px 12px 14px; }
+  .comments-head { padding: 12px 14px 10px; }
+  .balance-chip { display: none; }
+}
+
+/* 768px — iPad вертикально: всё в одну колонку */
+@media (max-width: 768px) {
+  /* Разрешаем скролл страницы */
+  html, body { overflow: auto !important; height: auto !important; }
+
+  /* body-wrap — вертикальный поток */
+  .body-wrap {
+    flex-direction: column;
+    height: auto;
+    overflow: visible;
+  }
+
+  /* Viewer — не растягивается, просто блок */
+  .viewer {
+    flex: none;
+    height: auto;
+    overflow: visible;
+    padding: 12px;
+  }
+
+  /* Spread — полная ширина */
+  .spread-wrap { max-width: 100%; }
+
+  /* Кнопки не sticky — просто в потоке */
+  .spread-nav {
+    position: static;
+    border-top: 1px solid var(--border);
+    padding: 12px 0;
+  }
+
+  /* Панель комментариев — под разворотом */
+  .comments-panel {
+    width: 100%;
+    min-width: 0;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    height: auto;
+    flex: none;
+  }
+  .c-list { max-height: 280px; }
+
+  /* Скрываем лишнее */
+  .sidebar-toggle { display: none; }
+  .status-pill { display: none; }
+  .sidebar { display: none; }
+}
+
+/* 640px — телефон горизонтально */
+@media (max-width: 640px) {
+  .topbar { padding: 0 12px; gap: 8px; }
+  .topbar-logo-text { font-size: 0.78rem; }
+  .nav-btn { height: 40px; padding: 0 16px; font-size: 0.78rem; }
+  .c-submit, .approve-btn { height: 40px; font-size: 0.78rem; }
+  .comments-title { font-size: 0.82rem; }
+}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <a href="#" class="topbar-logo">
+    <svg width="26" height="23" viewBox="0 0 265 233" fill="none">
+      <path d="M0 0 C0 73.26 0 146.52 0 222 C-6.2 220.62 -12.03 219.13 -18.01 217.11 C-28.91 213.46 -53.06 205.38 -96 191 C-96 138.2 -96 85.4 -96 31 C-49.69 15.5 -29.17 8.63 0 0 Z" fill="#fff" transform="translate(259,6)"/>
+      <path d="M0 0 C0 73.26 0 146.52 0 222 C-10.88 218.24 -22.01 212.65 -48.47 199.37 C-57.64 194.76 -64 191 -64 191 C-64 138.2 -64 85.4 -64 31 C-34.06 15.43 -17.27 6.98 0 0 Z" fill="#fff" transform="translate(132,6)"/>
+      <path d="M0 0 C0 73.26 0 146.52 0 222 C-14 215 -26.78 205.93 -33 191 C-39.09 168.15 -36.93 100.1 -21.74 14.45 C-6.49 0 0 0 0 0 Z" fill="#fff" transform="translate(37,6)"/>
+    </svg>
+    <span class="topbar-logo-text">ФОТОБОТ</span>
+  </a>
+  <nav class="topbar-nav">
+    <a href="#">Главная</a>
+    <a href="#">Стоимость</a>
+    <a href="#">Поддержка</a>
+    <a href="#">Аккаунт</a>
+    <a href="#">Панель управления</a>
+  </nav>
+  <div class="topbar-right">
+    <div class="balance-chip">2 748.41 RUB</div>
+    <div class="status-pill"><div class="status-dot"></div>На утверждении</div>
+    <div class="lang-dropdown" id="lang-dropdown">
+      <div class="lang-btn" onclick="toggleLang()">
+        <span id="lang-flag">🇷🇺</span>
+        <span id="lang-code">РУССКИЙ</span>
+        <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="lang-arrow"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+      <div class="lang-menu" id="lang-menu">
+        <div class="lang-item active" onclick="selLang('🇷🇺','РУССКИЙ',event)">🇷🇺 Русский</div>
+        <div class="lang-item" onclick="selLang('🇬🇧','ENGLISH',event)">🇬🇧 English</div>
+        <div class="lang-item" onclick="selLang('🇵🇱','POLSKI',event)">🇵🇱 Polski</div>
+        <div class="lang-item" onclick="selLang('🇺🇦','УКРАЇНСЬКА',event)">🇺🇦 Українська</div>
+      </div>
+    </div>
+    <!-- Burger — only on narrow screens -->
+    <button class="burger-btn" id="burger-btn" onclick="toggleMobileDrawer()">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</header>
+
+<!-- Mobile drawer overlay -->
+<div class="mob-overlay" id="mob-overlay" onclick="toggleMobileDrawer()"></div>
+<div class="mob-drawer" id="mob-drawer">
+  <div class="mob-drawer-head">
+    <span style="font-family:'Unbounded',sans-serif;font-size:0.82rem;font-weight:700;color:#fff;letter-spacing:0.06em;">ФОТОБОТ</span>
+    <button style="width:30px;height:30px;border-radius:7px;background:rgba(255,255,255,0.08);border:none;color:rgba(255,255,255,0.6);display:flex;align-items:center;justify-content:center;cursor:pointer;" onclick="toggleMobileDrawer()">✕</button>
+  </div>
+  <nav style="padding:10px;display:flex;flex-direction:column;gap:2px;">
+    <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Заказы</a>
+    <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Мои шаблоны</a>
+    <a href="#" class="sidebar-item active" style="background:rgba(99,91,255,0.25);color:#fff;border:1px solid rgba(99,91,255,0.3);"><svg class="s-icon" style="color:#7A73FF;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>Альбомы со мной</a>
+    <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Профиль</a>
+    <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>Уведомления<span class="sidebar-badge">3</span></a>
+    <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Выход</a>
+  </nav>
+</div>
+
+<div class="body-wrap">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <nav class="sidebar-nav">
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>Заказы</a>
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Мои шаблоны</a>
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>Библиотека шаблонов</a>
+      <a href="#" class="sidebar-item active" style="background:rgba(99,91,255,0.25);color:#fff;border:1px solid rgba(99,91,255,0.3);"><svg class="s-icon" style="color:#7A73FF;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>Альбомы со мной</a>
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 2.18 2 2 0 012.18 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.91a16 16 0 006.18 6.18l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>Приём заказов</a>
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Размеры печати</a>
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>Примеры разворотов</a>
+      <div class="s-divider"></div>
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Профиль</a>
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>Уведомления<span class="sidebar-badge">3</span></a>
+      <a href="#" class="sidebar-item"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>Корзина</a>
+    </nav>
+    <div class="s-divider"></div>
+    <div class="sidebar-bottom">
+      <a href="#" class="sidebar-item instr-primary">
+        <div class="instr-badge">!</div>
+        <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+        <div><div>Инструкция</div><div class="instr-hint">Начните здесь 👆</div></div>
+      </a>
+      <a href="#" class="sidebar-item ai-agent">
+        <div class="ai-pulse"></div>
+        <svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2a2 2 0 012 2v1a7 7 0 010 14v1a2 2 0 01-4 0v-1a7 7 0 010-14V4a2 2 0 012-2z"/><circle cx="12" cy="12" r="3"/></svg>
+        <div><span class="ai-text">Помощь <span class="ai-live">24/7</span></span><div class="ai-hint">Если не нашли в инструкции</div></div>
+      </a>
+      <div class="s-divider" style="margin-top:8px;"></div>
+      <div class="disk-widget">
+        <div class="disk-top"><span class="disk-label">Диск</span><span class="disk-value">3.2 / 50 GB</span></div>
+        <div class="disk-track"><div class="disk-fill"></div></div>
+      </div>
+      <a href="#" class="sidebar-item logout"><svg class="s-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>Выход</a>
+    </div>
+  </aside>
+
+  <button class="sidebar-toggle" id="sidebar-toggle-btn" onclick="toggleSidebar()">
+    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" id="toggle-arrow"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+
+  <!-- VIEWER -->
+  <div class="viewer" id="viewer">
+    <div class="spread-wrap" id="swrap">
+      <div class="spread-badge" id="sbadge"></div>
+      <div id="scontent"></div>
+      <div id="smarkers"></div>
+    </div>
+    <div class="spread-nav">
+      <button class="nav-btn" id="btn-prev" onclick="go(-1)" disabled>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="15 18 9 12 15 6"/></svg>
+        Назад
+      </button>
+      <button class="nav-btn" id="btn-next" onclick="go(1)">
+        Дальше
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- COMMENTS PANEL -->
+  <aside class="comments-panel">
+
+    <div class="comments-head">
+      <div class="comments-title">
+        Комментарии
+        <span class="c-badge-count" id="cbadge" style="display:none"></span>
+      </div>
+      <div class="c-sublabel" id="csub"></div>
+    </div>
+
+    <div class="c-list" id="clist"></div>
+
+    <div class="c-input-wrap">
+      <div class="c-input-hint">
+        Комментарий к:
+        <span class="c-spread-ind" id="c-ind">Разворот 1</span>
+      </div>
+      <textarea class="c-textarea" id="ctxt" placeholder="Текст комментария" rows="3"></textarea>
+      <button class="c-send" onclick="addComment()">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+        Отправить
+      </button>
+    </div>
+
+    <div class="approve-wrap">
+      <button class="approve-btn" onclick="approveAlbum()">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+        Утвердить альбом
+      </button>
+      <div class="approve-hint">Подтвердите, что альбом готов к печати</div>
+    </div>
+
+  </aside>
+</div>
+
+
+
+<!-- APPROVED OVERLAY -->
+<div class="approved-overlay" id="approved-overlay">
+  <div class="approved-icon">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+  </div>
+  <div class="approved-title">Альбом утверждён!</div>
+  <div class="approved-sub">Спасибо! Фотограф получил уведомление и скоро отправит альбом в печать.</div>
+  <button class="approved-close" onclick="document.getElementById('approved-overlay').classList.remove('show')">Закрыть</button>
+</div>
+
+<div class="toast-wrap" id="twrap"></div>
+
+<script>
+// ═══ SPREAD DATA ═══
+const spreads = [
+  {
+    label: 'Обложка: Евгения Бешлиу', sub: 'Разворот 1 — Обложка',
+    html: `<svg viewBox="0 0 860 580" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;">
+      <defs><pattern id="p0" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#252525"/><path d="M0 20L20 0" stroke="rgba(255,255,255,0.05)" stroke-width="1"/></pattern></defs>
+      <rect width="860" height="580" fill="url(#p0)"/>
+      <rect x="420" y="0" width="440" height="580" fill="#1e1e1e"/>
+      <rect x="440" y="36" width="395" height="380" fill="#000"/>
+      <image href="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=600&h=500&fit=crop&crop=faces" x="440" y="36" width="395" height="380" preserveAspectRatio="xMidYMid slice"/>
+      <text x="637" y="458" fill="rgba(255,255,255,0.45)" font-size="12" text-anchor="middle" font-family="sans-serif" letter-spacing="3">2026</text>
+      <text x="637" y="494" fill="rgba(255,255,255,0.92)" font-size="24" font-weight="600" text-anchor="middle" font-family="Georgia,serif">Евгения</text>
+      <text x="637" y="522" fill="rgba(255,255,255,0.92)" font-size="24" font-weight="600" text-anchor="middle" font-family="Georgia,serif">Бешлиу</text>
+      <line x1="538" y1="534" x2="736" y2="534" stroke="rgba(255,255,255,0.2)" stroke-width="1"/>
+      <text x="582" y="555" fill="rgba(255,255,255,0.4)" font-size="11" font-family="sans-serif">1999</text>
+      <text x="668" y="555" fill="rgba(255,255,255,0.4)" font-size="11" font-family="sans-serif">11А</text>
+      <text x="210" y="534" fill="rgba(255,255,255,0.14)" font-size="10" text-anchor="middle" font-family="sans-serif" letter-spacing="4">МОЙ ВЫПУСКНОЙ АЛЬБОМ</text>
+      <text x="210" y="555" fill="rgba(255,255,255,0.11)" font-size="10" text-anchor="middle" font-family="sans-serif">2026</text>
+    </svg>`,
+  },
+  {
+    label: 'Индивидуальный — Артём Калимуллин', sub: 'Разворот 2 — Индивидуальный',
+    html: `<svg viewBox="0 0 860 580" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;">
+      <rect width="860" height="580" fill="#fff"/>
+      <rect x="0" y="0" width="430" height="580" fill="#f9f9f9"/>
+      <image href="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=540&fit=crop&crop=faces" x="38" y="36" width="354" height="470" preserveAspectRatio="xMidYMid slice"/>
+      <text x="215" y="525" fill="#333" font-size="18" font-weight="600" text-anchor="middle" font-family="Georgia,serif">Артём Калимуллин</text>
+      <text x="215" y="552" fill="#999" font-size="10" text-anchor="middle" font-family="sans-serif" letter-spacing="1">«Всегда иди вперёд»</text>
+      <image href="https://images.unsplash.com/photo-1500048993953-d23a436266cf?w=430&h=240&fit=crop" x="448" y="36" width="375" height="232" preserveAspectRatio="xMidYMid slice"/>
+      <image href="https://images.unsplash.com/photo-1522529599102-193c0d76b5b6?w=180&h=188&fit=crop" x="448" y="278" width="181" height="188" preserveAspectRatio="xMidYMid slice"/>
+      <image href="https://images.unsplash.com/photo-1564564321837-a57b7070ac4f?w=180&h=188&fit=crop" x="641" y="278" width="182" height="188" preserveAspectRatio="xMidYMid slice"/>
+      <text x="638" y="500" fill="#666" font-size="13" font-weight="600" text-anchor="middle" font-family="sans-serif">2026 · 11А</text>
+    </svg>`,
+  },
+  {
+    label: 'Виньетка учеников', sub: 'Разворот 3 — Виньетка',
+    html: `<svg viewBox="0 0 860 580" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;">
+      <rect width="860" height="580" fill="#fff"/>
+      <text x="430" y="34" fill="#333" font-size="12" text-anchor="middle" font-family="sans-serif" letter-spacing="3" font-weight="700">НАШИ ВЫПУСКНИКИ · 2026</text>
+      ${['1494790108377-be9c29b29330','1488426862026-3ee34a7d66df','1545167622-3a6ac756afa4','1500048993953-d23a436266cf','1573496359142-b8d87734a5a2','1519085360753-af0119f7cbe7','1531746020798-e6953c6e8e04','1438761681033-6461ffad8d80','1524504388940-b1c1722653e1','1507003211169-0a1dd7228f2d','1564564321837-a57b7070ac4f','1492562080023-ab3db95bfbce'].map((id,i) => {
+        const c=i%4, r=Math.floor(i/4), x=20+c*208, y=48+r*172;
+        const names=['Алеся В.','Анастасия С.','Андрей Н.','Артём К.','Анна Б.','Алекс К.','Евгения Б.','Виктория П.','Дарья Л.','Артём К.','Валентин Д.','Андрей Н.'];
+        return `<image href="https://images.unsplash.com/photo-${id}?w=200&h=200&fit=crop&crop=faces" x="${x}" y="${y}" width="185" height="140" preserveAspectRatio="xMidYMid slice"/><text x="${x+92}" y="${y+158}" fill="#666" font-size="10" text-anchor="middle" font-family="sans-serif">${names[i]}</text>`;
+      }).join('')}
+    </svg>`,
+  },
+  {
+    label: 'Учителя', sub: 'Разворот 4 — Учителя',
+    html: `<svg viewBox="0 0 860 580" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;">
+      <rect width="860" height="580" fill="#f8f8f8"/>
+      <text x="430" y="36" fill="#333" font-size="12" text-anchor="middle" font-family="sans-serif" letter-spacing="3" font-weight="700">НАШИ УЧИТЕЛЯ</text>
+      ${['1573496359142-b8d87734a5a2','1560250097-0b93528c311a','1472099645785-5658abf4ff4e','1607746882042-944635dfe10e','1508214751196-bcfd4ca60f91','1438761681033-6461ffad8d80','1531746020798-e6953c6e8e04','1500648767791-00dcc994a43e'].map((id,i) => {
+        const c=i%4, r=Math.floor(i/4), x=28+c*200, y=54+r*242;
+        const names=['Анна Бегунова','Андрей Сергиенко','Александр Толстой','Валентина С.','Эльвира Зайцева','Алина Куркина','Суслова Дарья','Дмитрий Б.'];
+        return `<rect x="${x}" y="${y}" width="164" height="204" fill="#e8eaf0"/><image href="https://images.unsplash.com/photo-${id}?w=200&h=250&fit=crop&crop=faces" x="${x}" y="${y}" width="164" height="204" preserveAspectRatio="xMidYMid slice"/><text x="${x+82}" y="${y+222}" fill="#555" font-size="10" text-anchor="middle" font-family="sans-serif">${names[i]}</text>`;
+      }).join('')}
+    </svg>`,
+  },
+  {
+    label: 'Коллаж — репортаж', sub: 'Разворот 5 — Коллаж',
+    html: `<svg viewBox="0 0 860 580" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;">
+      <rect width="860" height="580" fill="#111"/>
+      <image href="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?w=500&h=360&fit=crop" x="8" y="8" width="424" height="286" preserveAspectRatio="xMidYMid slice"/>
+      <image href="https://images.unsplash.com/photo-1541339907198-e08756dedf3f?w=420&h=286&fit=crop" x="440" y="8" width="412" height="286" preserveAspectRatio="xMidYMid slice"/>
+      <image href="https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?w=860&h=278&fit=crop" x="8" y="302" width="844" height="270" preserveAspectRatio="xMidYMid slice"/>
+    </svg>`,
+  },
+  {
+    label: 'Индивидуальный — Алеся Вайзман', sub: 'Разворот 6 — Индивидуальный',
+    html: `<svg viewBox="0 0 860 580" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;">
+      <rect width="860" height="580" fill="#f5efe6"/>
+      <rect x="0" y="0" width="430" height="580" fill="#ede8e0"/>
+      <image href="https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&h=560&fit=crop&crop=faces" x="38" y="28" width="354" height="472" preserveAspectRatio="xMidYMid slice"/>
+      <text x="215" y="524" fill="#5a4a3a" font-size="18" font-weight="600" text-anchor="middle" font-family="Georgia,serif">Алеся Вайзман</text>
+      <text x="215" y="552" fill="#8a7060" font-size="10" text-anchor="middle" font-family="sans-serif" letter-spacing="2">2026 · 11А</text>
+      <image href="https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=440&h=580&fit=crop" x="448" y="0" width="412" height="580" preserveAspectRatio="xMidYMid slice"/>
+    </svg>`,
+  },
+  {
+    label: 'Задняя обложка', sub: 'Разворот 7 — Задняя обложка',
+    html: `<svg viewBox="0 0 860 580" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:auto;">
+      <defs><pattern id="p7" width="20" height="20" patternUnits="userSpaceOnUse"><rect width="20" height="20" fill="#1a1a1a"/><path d="M0 20L20 0" stroke="rgba(255,255,255,0.03)" stroke-width="1"/></pattern></defs>
+      <rect width="860" height="580" fill="url(#p7)"/>
+      <text x="430" y="240" fill="rgba(255,255,255,0.06)" font-size="68" font-weight="900" text-anchor="middle" font-family="sans-serif">ФОТОБОТ</text>
+      <text x="430" y="296" fill="rgba(255,255,255,0.12)" font-size="12" text-anchor="middle" font-family="sans-serif" letter-spacing="5">ВЫПУСКНОЙ АЛЬБОМ 2026</text>
+      <rect x="220" y="314" width="420" height="1" fill="rgba(255,255,255,0.07)"/>
+      <text x="430" y="342" fill="rgba(255,255,255,0.1)" font-size="10" text-anchor="middle" font-family="sans-serif" letter-spacing="2">fottobot.online</text>
+    </svg>`,
+  },
+];
+
+// ═══ STATE ═══
+const allComments = {};
+let cur = 0;
+let cid = 1;
+// Seed example comment
+allComments[0] = [{
+  id: cid++, spread: 0,
+  author: 'Евгения Бешлиу', initials: 'ЕБ', role: 'grad',
+  time: '07.06.2026, 11:42',
+  text: 'Пожалуйста, поменяйте фото на обложке — хочу где я смотрю прямо в камеру.'
+}];
+
+// ═══ RENDER ═══
+function render() {
+  const s = spreads[cur];
+  document.getElementById('sbadge').textContent = s.label;
+  document.getElementById('scontent').innerHTML = s.html;
+  document.getElementById('csub').textContent = s.sub;
+  document.getElementById('c-ind').textContent = 'Разворот ' + (cur+1);
+
+  document.getElementById('btn-prev').disabled = cur === 0;
+
+  const nextBtn = document.getElementById('btn-next');
+  if (cur === spreads.length - 1) {
+    nextBtn.className = 'nav-btn finish';
+    nextBtn.innerHTML = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg> Завершить просмотр';
+  } else {
+    nextBtn.className = 'nav-btn';
+    nextBtn.innerHTML = 'Дальше <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="9 18 15 12 9 6"/></svg>';
+  }
+
+  renderMarkers();
+  renderCommentsList();
+  document.getElementById('viewer').scrollTop = 0;
+}
+
+function renderMarkers() {
+  const list = (allComments[cur] || []);
+  document.getElementById('smarkers').innerHTML = list.map((c, i) => {
+    const left = 8 + (i * 15) % 74;
+    const top  = 10 + (i * 22) % 72;
+    return `<div class="c-marker" style="left:${left}%;top:${top}%;" title="${c.text}" onclick="focusComment(${c.id})">${i+1}</div>`;
+  }).join('');
+}
+
+function focusComment(id) {
+  // Switch to current tab and highlight
+  switchTab('current');
+  setTimeout(() => {
+    const el = document.getElementById('ci-' + id);
+    if (el) { el.scrollIntoView({behavior:'smooth',block:'center'}); el.style.outline = '2px solid var(--accent)'; setTimeout(() => el.style.outline='', 1500); }
+  }, 50);
+}
+
+// ═══ TABS (removed) ═══
+function switchTab(tab) {} // kept for compatibility
+
+function renderCommentsList() {
+  const el = document.getElementById('clist');
+
+  // Show ALL comments across all spreads, newest first
+  let list = [];
+  for (let i = 0; i < spreads.length; i++) {
+    (allComments[i] || []).forEach(c => list.push({...c, spreadIdx: i}));
+  }
+  list.sort((a, b) => b.id - a.id);
+
+  // Update title with count
+  document.querySelector('.comments-title').innerHTML =
+    list.length > 0 ? `Комментарии (${list.length})` : 'Комментарии';
+
+  if (list.length === 0) {
+    el.innerHTML = `<div class="c-empty">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+      <p>Комментариев пока нет.<br>Нажмите на любой разворот<br>чтобы оставить замечание.</p>
+    </div>`;
+    return;
+  }
+
+  el.innerHTML = list.map(c => `
+    <div class="c-item" id="ci-${c.id}">
+      <div class="c-item-top">
+        <div class="c-ava ${c.role}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <div class="c-meta">
+          <div class="c-meta-top">
+            <span class="c-author">${c.author}</span>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="c-time">${c.time}</span>
+              <button class="c-del" onclick="delComment(${c.id})">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+          <span class="c-spread-link">${spreads[c.spreadIdx ?? c.spread].label}</span>
+        </div>
+      </div>
+      <div class="c-text">${c.text}</div>
+    </div>
+  `).join('');
+}
+
+// ═══ SIDEBAR TOGGLE ═══
+function getSidebarWidth() {
+  return window.innerWidth <= 1024 ? 0 : 220;
+}
+function toggleSidebar() {
+  const sidebar = document.getElementById('sidebar');
+  const btn = document.getElementById('sidebar-toggle-btn');
+  const arrow = document.getElementById('toggle-arrow');
+  const collapsed = sidebar.classList.toggle('collapsed');
+  btn.style.left = collapsed ? '0px' : '220px';
+  arrow.style.transform = collapsed ? 'rotate(180deg)' : '';
+}
+(function() {
+  // init toggle position
+  document.getElementById('sidebar-toggle-btn').style.left = '220px';
+})();
+
+// ═══ NAVIGATE ═══
+function go(d) {
+  if (d === 1 && cur === spreads.length - 1) {
+    showToast('Просмотр завершён! Теперь утвердите альбом или оставьте комментарии.', 'blue');
+    return;
+  }
+  cur = Math.max(0, Math.min(spreads.length - 1, cur + d));
+  render();
+}
+
+// ═══ COMMENT ═══
+function addComment() {
+  const txt = document.getElementById('ctxt').value.trim();
+  if (!txt) return;
+  if (!allComments[cur]) allComments[cur] = [];
+  const now = new Date();
+  const dt = now.toLocaleDateString('ru') + ', ' + now.toLocaleTimeString('ru', {hour:'2-digit', minute:'2-digit'});
+  allComments[cur].push({ id: cid++, spread: cur, author: 'Евгения Бешлиу', initials: 'ЕБ', role: 'grad', time: dt, text: txt });
+  document.getElementById('ctxt').value = '';
+  // Switch to current tab so user sees their comment
+  renderMarkers();
+  renderCommentsList();
+  showToast('Комментарий отправлен фотографу', 'green');
+}
+
+function delComment(id) {
+  for (const k in allComments) {
+    const i = allComments[k].findIndex(c => c.id === id);
+    if (i !== -1) { allComments[k].splice(i, 1); break; }
+  }
+  renderMarkers();
+  renderCommentsList();
+}
+
+// Enter = submit
+document.getElementById('ctxt').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addComment(); }
+});
+
+// ═══ MOBILE DRAWER ═══
+function toggleMobileDrawer() {
+  document.getElementById('mob-drawer').classList.toggle('open');
+  document.getElementById('mob-overlay').classList.toggle('open');
+  document.body.style.overflow = document.getElementById('mob-drawer').classList.contains('open') ? 'hidden' : '';
+}
+
+// ═══ LANG ═══
+function toggleLang() { document.getElementById('lang-menu').classList.toggle('open'); document.querySelector('.lang-btn').classList.toggle('open'); }
+function selLang(f,c,e) { e.stopPropagation(); document.getElementById('lang-flag').textContent=f; document.getElementById('lang-code').textContent=c; document.querySelectorAll('.lang-item').forEach(i=>i.classList.remove('active')); e.currentTarget.classList.add('active'); document.getElementById('lang-menu').classList.remove('open'); document.querySelector('.lang-btn').classList.remove('open'); }
+document.addEventListener('click', e => { const d=document.getElementById('lang-dropdown'); if(d&&!d.contains(e.target)){document.getElementById('lang-menu').classList.remove('open'); const b=document.querySelector('.lang-btn'); if(b)b.classList.remove('open');} });
+function approveAlbum() {
+  document.getElementById('approved-overlay').classList.add('show');
+}
+
+// ═══ TOAST ═══
+function showToast(msg, type='green') {
+  const icons = {
+    green: '<polyline points="20 6 9 17 4 12"/>',
+    blue:  '<path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 9.81 19.79 19.79 0 01.1 2.18 2 2 0 012.18 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 7.91a16 16 0 006.18 6.18l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/>',
+  };
+  const w = document.getElementById('twrap');
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = `<div class="t-icon ${type}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">${icons[type]||icons.green}</svg></div><span>${msg}</span>`;
+  w.appendChild(t);
+  setTimeout(() => { t.style.animation = 'tOut .28s ease forwards'; setTimeout(() => t.remove(), 280); }, 3500);
+}
+
+// ═══ INIT ═══
+render();
+</script>
+</body>
+</html>
